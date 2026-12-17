@@ -8,8 +8,11 @@ _topics = itertools.cycle(os.getenv("TOPICS", "AI agents").split("|"))
 
 
 def job(notify):
-    thread_id, draft = start_run(next(_topics))
-    notify(thread_id, draft)
+    try:   # FIX: one failed tick (LLM/Slack error) is now logged, not lost silently
+        thread_id, draft = start_run(next(_topics))
+        notify(thread_id, draft)
+    except Exception as e:
+        print(f"[scheduler] job failed: {e}")
 
 
 def start(notify):

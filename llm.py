@@ -15,7 +15,11 @@ class RealLLM:
         self.m = ChatAnthropic(model=os.getenv("MODEL", "claude-sonnet-4-5"), temperature=0.7)
 
     def invoke(self, prompt: str) -> str:
-        return self.m.invoke(prompt).content
+        content = self.m.invoke(prompt).content
+        # FIX: newer langchain returns a list of blocks instead of a plain string
+        if isinstance(content, list):
+            content = "".join(b.get("text", "") if isinstance(b, dict) else str(b) for b in content)
+        return content.strip()
 
 
 def get_llm():

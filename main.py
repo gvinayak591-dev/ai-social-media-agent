@@ -1,7 +1,7 @@
-import sys, threading, time
+import os, sys, threading
 from dotenv import load_dotenv
 load_dotenv()
-from src.runner import start_run, resume
+from src.runner import start_run, resume, AlreadyFinished
 
 
 def cli(topic):
@@ -14,14 +14,21 @@ def cli(topic):
             s, _ = resume(tid, "approve"); print("Done:", s.get("post_id")); return
         if a == "x":
             resume(tid, "reject"); print("Rejected."); return
-        s, _ = resume(tid, "revise", input("Feedback: ")); draft = s["draft"]
+        try:
+            s, waiting = resume(tid, "revise", input("Feedback: "))
+        except AlreadyFinished:
+            print("Run already finished."); return
+        if not waiting:   # FIX: revision limit reached, graph ended
+            print("Revision limit reached. Nothing posted."); return
+        draft = s["draft"]
 
 
 def serve():
     import uvicorn
     from src import scheduler, slack_app, oauth
     from slack_bolt.adapter.socket_mode import SocketModeHandler
-    import os
+    if not os.getenv("SLACK_APP_TOKEN") or not os.getenv("SLACK_BOT_TOKEN"):
+        sys.exit("Set SLACK_BOT_TOKEN and SLACK_APP_TOKEN in .env first.")
     threading.Thread(target=lambda: uvicorn.run(oauth.app, port=8000), daemon=True).start()
     scheduler.start(slack_app.send_for_approval)
     print("Running. Login at http://localhost:8000/login")

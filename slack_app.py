@@ -1,7 +1,7 @@
 """Slack: sends the draft with Approve / Revise / Reject buttons."""
 import os
 from slack_bolt import App
-from .runner import resume
+from .runner import resume, AlreadyFinished
 
 app = App(token=os.getenv("SLACK_BOT_TOKEN"))
 
@@ -27,15 +27,23 @@ def _say(body, text):
 @app.action("approve")
 def on_approve(ack, body):
     ack()
-    s, _ = resume(body["actions"][0]["value"], "approve")
-    _say(body, f"Posted (id: {s.get('post_id')})")
+    try:
+        s, _ = resume(body["actions"][0]["value"], "approve")
+        _say(body, f"Posted (id: {s.get('post_id')})")
+    except AlreadyFinished:
+        _say(body, "This draft was already handled.")
+    except Exception as e:        # e.g. LinkedIn token expired
+        _say(body, f"Could not post: {e}")
 
 
 @app.action("reject")
 def on_reject(ack, body):
     ack()
-    resume(body["actions"][0]["value"], "reject")
-    _say(body, "Rejected. Nothing posted.")
+    try:
+        resume(body["actions"][0]["value"], "reject")
+        _say(body, "Rejected. Nothing posted.")
+    except AlreadyFinished:
+        _say(body, "This draft was already handled.")
 
 
 @app.action("revise")
@@ -55,6 +63,12 @@ def on_revise_submit(ack, body, view):
     ack()
     thread_id, channel = view["private_metadata"].split("|")
     fb = view["state"]["values"]["fb"]["t"]["value"]
-    state, waiting = resume(thread_id, "revise", fb)
+    try:
+        state, waiting = resume(thread_id, "revise", fb)
+    except AlreadyFinished:
+        app.client.chat_postMessage(channel=channel, text="This draft was already handled.")
+        return
     if waiting:
         send_for_approval(thread_id, state["draft"])   # new draft -> approval again
+    else:  # FIX: hitting the revision limit used to fail silently
+        app.client.chat_postMessage(channel=channel, text="Revision limit reached. Run stopped, nothing posted.")

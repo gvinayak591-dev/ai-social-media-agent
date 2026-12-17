@@ -5,6 +5,7 @@
 An agent that writes social posts on a schedule, asks a human on Slack to approve them, then posts them.
 
 ## Run (2 minutes, no keys needed)
+    # needs Python 3.10+
     pip install -r requirements.txt
     cp .env.example .env
     python main.py run "LangGraph agents"      # approve in the terminal, DRY_RUN=true
@@ -15,7 +16,8 @@ An agent that writes social posts on a schedule, asks a human on Slack to approv
 3. Open http://localhost:8000/login once to connect LinkedIn.
 4. Every CRON tick, a draft appears in Slack with Approve / Revise / Reject.
 
-## Files
+## Project layout (all code lives in `src/`, `main.py` stays in the root)
+- main.py           CLI (`run`) and server (`serve`)
 - src/graph.py      LangGraph workflow (generate -> human_approval -> post)
 - src/runner.py     start a run / resume a paused run
 - src/slack_app.py  Slack buttons
